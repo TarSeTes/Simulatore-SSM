@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulatore SSM</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SSM">
+<meta name="theme-color" content="#0f5c4d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday study tool, calm and clinical, built for daily use on a phone
+   IDEA the answer sheet of the concorso: a numbered question, five lettered bubbles, a running score in the margin
+   PICTURE the live question card itself, large, with its answer bubbles
+   COLOUR operating-room green band and ink, white ground, mint support, coral for errors, green for correct
+   TYPE Archivo for titles and figures, Atkinson Hyperlegible for long clinical text
+   LAYOUT green band with title and today's figures; tabs; card fills the screen, controls under it; stacks on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a17);--ink:light-dark(#0c2a24,#e6f1ed);--mut:light-dark(#4d6660,#9db5ae);--band:light-dark(#0f5c4d,#0f3b33);--mint:light-dark(#e3f2ec,#15302a);--line:light-dark(#cfe1da,#24443c);--ok:light-dark(#12805a,#4cc794);--okbg:light-dark(#dcf3e8,#123a2b);--bad:light-dark(#d9383e,#ff7a7e);--badbg:light-dark(#fde3e3,#3c1a1c);--card:light-dark(#ffffff,#10241f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.fig-n{font-family:Archivo,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.05}
+.top{background:var(--band);color:#fff;padding:20px max(4vw,16px) 0}
+.top-in{max-width:980px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(28px,4.5vw,40px);margin:0 0 4px;font-weight:800}
+.sub{margin:0;color:#cfe9df;font-size:15px}
+.figs{display:flex;gap:22px;flex-wrap:wrap}
+.figs div{min-width:5.5em}
+.fig-n{font-size:28px;font-weight:800;display:block;white-space:nowrap}
+.figs small{color:#cfe9df;font-size:13px}
+nav{max-width:980px;margin:16px auto 0;display:flex;gap:4px;overflow-x:auto}
+nav button{flex:none;border:0;background:transparent;color:#d6ede5;font:700 15px/1 "Atkinson Hyperlegible",sans-serif;padding:14px 16px;border-radius:10px 10px 0 0;cursor:pointer;min-height:44px}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+nav button:focus-visible,button:focus-visible,select:focus-visible,label:focus-within{outline:3px solid #7fd6b5;outline-offset:2px}
+main{max-width:980px;margin:0 auto;padding:22px max(4vw,16px) 60px}
+.panel{background:var(--mint);border-radius:14px;padding:16px 18px;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.row+.row{margin-top:12px}
+label.l{font-weight:700;font-size:15px}
+select{font:16px "Atkinson Hyperlegible",sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px;max-width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:8px 12px;font:15px "Atkinson Hyperlegible",sans-serif;cursor:pointer;min-height:40px}
+.chip[aria-pressed=true]{background:var(--band);color:#fff;border-color:var(--band)}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;min-height:40px}
+.chk input{width:20px;height:20px;accent-color:var(--band)}
+.btn{border:0;background:var(--band);color:#fff;font:700 16px "Atkinson Hyperlegible",sans-serif;padding:12px 20px;border-radius:12px;cursor:pointer;min-height:46px}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:default}
+.hint{color:var(--mut);font-size:15px;margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,28px)}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:14px;color:var(--mut);margin-bottom:12px}
+.tag{border-radius:6px;padding:2px 8px;font-size:13px;background:var(--mint);color:var(--ink)}
+.tag.warn{background:#fff1c9;color:#5a4300}
+.scen{background:var(--mint);border-radius:10px;padding:12px 14px;margin:0 0 12px;font-size:16px}
+.stem{font-size:clamp(17px,2.2vw,19px);font-weight:700;margin:0 0 16px}
+.opts{display:grid;gap:8px}
+.opt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px 10px 10px;font:16px/1.4 "Atkinson Hyperlegible",sans-serif;cursor:pointer;min-height:52px}
+.opt b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--band);font-family:Archivo,sans-serif}
+.opt:hover:not(:disabled){border-color:var(--band)}
+.opt.sel b{background:var(--band);color:#fff}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.ok b{background:var(--ok);border-color:var(--ok);color:#fff}
+.opt.no{background:var(--badbg);border-color:var(--bad)}.opt.no b{background:var(--bad);border-color:var(--bad);color:#fff}
+.opt:disabled{cursor:default}
+.fb{margin-top:14px;padding:12px 14px;border-radius:10px;font-weight:700}
+.fb.ok{background:var(--okbg);color:var(--ok)}.fb.no{background:var(--badbg);color:var(--bad)}.fb.sk{background:var(--mint)}
+.fb span{display:block;font-weight:400;color:var(--ink);font-size:15px;margin-top:4px}
+.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;justify-content:space-between;align-items:center}
+.score{font-family:Archivo,sans-serif;font-weight:800;font-size:20px;white-space:nowrap}
+.bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--band)}
+.timer{font-family:Archivo,sans-serif;font-weight:800;font-size:22px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:5px;margin-top:12px}
+.grid button{height:34px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:13px Archivo,sans-serif;cursor:pointer}
+.grid button.d{background:var(--band);color:#fff}.grid button.cur{outline:2px solid var(--bad)}
+.stat{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,2fr) auto;gap:6px 12px;align-items:center;font-size:15px;padding:8px 0;border-bottom:1px solid var(--line)}
+.stat .v{white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+.stat .bar i.lo{background:var(--bad)}.stat .bar i.mid{background:#d79b16}.stat .bar i.hi{background:var(--ok)}
+h2{font-size:24px;margin:26px 0 10px}
+.empty{color:var(--mut);padding:24px 0}
+.ex{margin-top:10px;padding:12px 14px;border-left:4px solid var(--band);background:var(--mint);border-radius:0 10px 10px 0;font-size:16px}
+.ex p{margin:4px 0 0}
+.fx{margin:0 0 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.fx img{display:block;max-width:100%;max-height:420px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.fx figcaption{width:100%;font-size:13px;color:var(--mut)}
+.sync{font-size:13px;color:#cfe9df}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.revl{display:grid;gap:10px;margin-top:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.two .btn{width:100%;min-height:52px;font-size:17px}
+.btn.unk{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
+.inc{font-size:14px;color:var(--mut);margin:8px 0 0}
+@media(max-width:600px){.stat{grid-template-columns:minmax(0,1fr) auto}.stat .bar{grid-column:1/-1;order:3}.figs{gap:10px;width:100%;flex-wrap:nowrap}.figs div{min-width:0;flex:1}.fig-n{font-size:22px}.figs small{font-size:12px;line-height:1.2;display:block}}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .4s}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div><h1>Simulatore SSM</h1><p class="sub">Domande ufficiali 2015–2026 · risposte rimescolate · <span id="sync" class="sync">caricamento…</span></p></div>
+    <div class="figs">
+      <div><span class="fig-n" id="fDone">0</span><small>domande fatte</small></div>
+      <div><span class="fig-n" id="fPct">–</span><small>giuste</small></div>
+      <div><span class="fig-n" id="fDue">0</span><small>da ripassare oggi</small></div>
+      <div><span class="fig-n" id="fColl">0</span><small>da rivedere</small></div>
+    </div>
+  </div>
+  <nav role="tablist">
+    <button role="tab" id="t-train" aria-selected="true">Allenamento</button>
+    <button role="tab" id="t-coll" aria-selected="false">Da rivedere</button>
+    <button role="tab" id="t-rev" aria-selected="false">Ripasso programmato</button>
+    <button role="tab" id="t-sim" aria-selected="false">Simulazione 140</button>
+    <button role="tab" id="t-stat" aria-selected="false">Statistiche</button>
+  </nav>
+</header>
+<main id="main"><p class="empty">Carico le domande…</p></main>
+<footer style="text-align:center;color:var(--mut);font-size:13px;padding:0 16px 28px">Versione del 1 dicembre 2026 · <button id="rl" class="btn alt" style="min-height:36px;padding:6px 14px;font-size:14px;margin-left:6px">Ricarica l’app</button></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>Math.floor((Date.now()+3600000)/86400000);
+const dayKey=off=>new Date((today()+off)*86400000).toISOString().slice(0,10);
+const LET='ABCDE';
+const BLOCKS=[
+ ['Oncologia, anat. patologica e senologia',['Oncologia','Anatomia patologica','Radiologia, medicina nucleare e radioterapia']],
+ ['Pediatria e genetica',['Pediatria e neonatologia','Genetica medica']],
+ ['Ostetricia e ginecologia',['Ostetricia e ginecologia']],
+ ['Gastroenterologia e chirurgia generale',['Gastroenterologia ed epatologia','Chirurgia generale']],
+ ['Ematologia e malattie infettive',['Ematologia','Malattie infettive e microbiologia']],
+ ['Cardiologia e nefrologia',['Cardiologia','Nefrologia','Chirurgia vascolare e cardiochirurgia']],
+ ['ORL, dermatologia e oculistica',['ORL','Dermatologia','Oculistica']]];
+const inBlock=new Map();BLOCKS.forEach(([b,ms])=>ms.forEach(m=>inBlock.set(m,b)));
+const blockOf=m=>inBlock.get(m)||'Altre materie';
+const INT=[1,3,7,21];
+let Q=[],byId=new Map(),S={},sims=[],DAYS={},CAL={g1:0,g0:0,k1:0,k0:0,b:0},CUR=null,db=null,OWNER=false,P='progress/',fails=0,tab='train',view=null;
+let opt={q:'',sel:'all',years:new Set(),fresh:false,noimg:false,old:false,mine:false,ex:false};
+// ---------- storage
+const LS='ssm-sim-v1';
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');S=o.S||{};sims=o.sims||[];DAYS=o.DAYS||{};CAL=Object.assign(CAL,o.CAL||{});CUR=o.CUR||null;}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,sims,DAYS,CAL,CUR}))}catch(e){}}
+const dirty=new Set();let wt=null,writing=false;
+function markDirty(y){dirty.add(String(y));lsSave();clearTimeout(wt);wt=setTimeout(flush,1500);}
+async function flush(){
+  if(!db||writing||!dirty.size)return;writing=true;
+  const ys=[...dirty];dirty.clear();
+  try{for(const y of ys){
+    if(y==='sims'){await db.doc(P+'sims').set({list:sims.slice(-60)});continue;}
+    if(y==='days'){await db.doc(P+'days').set({d:DAYS});continue;}
+    if(y==='cal'){await db.doc(P+'cal').set({c:CAL});continue;}
+    if(y==='cur'){await db.doc(P+'cur').set({c:CUR});continue;}
+    const part={};for(const k in S)if(k.startsWith(y+'-'))part[k]=S[k];
+    await db.doc(P+'y'+y).set({s:part});}
+    $('#sync').textContent='progressi salvati';}
+  catch(e){ys.forEach(y=>dirty.add(y));writing=false;if(++fails>=2){db=null;$('#sync').textContent='progressi salvati su questo dispositivo';return}$('#sync').textContent='salvataggio non riuscito, riprovo';setTimeout(flush,8000);return}
+  fails=0;
+  writing=false;if(dirty.size)flush();
+}
+async function dbInit(){
+  try{
+    const use=window.claude&&window.claude.use;if(!use){$('#sync').textContent='progressi salvati su questo dispositivo';return;}
+    const timer=setTimeout(()=>{$('#sync').textContent='progressi salvati su questo dispositivo'},10000);
+    db=await window.claude.use('db');
+    if(!db){clearTimeout(timer);$('#sync').textContent='progressi salvati su questo dispositivo';return;}
+    const user=await window.claude.use('user').catch(()=>null);
+    OWNER=user?!!(await user.isOwner().catch(()=>false)):false;
+    if(OWNER){P='progress/';const md=await db.doc('progress/mine').get().catch(()=>null);const m=md&&(md.data?md.data():md);
+      if(m){if(m.t)for(const k in m.t){const q=byId.get(k);if(q)q.t=m.t[k]}if(m.real)REAL=m.real;}}
+    else{const id=user?await user.id().catch(()=>null):null;if(!id){clearTimeout(timer);db=null;$('#sync').textContent='progressi salvati su questo dispositivo';refresh();return;}P='data/users/'+id+'/';}
+    const years=[...new Set(Q.map(q=>q.y))];
+    const docs=await Promise.all(years.map(y=>db.doc(P+'y'+y).get().catch(()=>null)));
+    const sd=await db.doc(P+'sims').get().catch(()=>null);
+    const g=async k=>{const d=await db.doc(P+''+k).get().catch(()=>null);return d&&(d.data?d.data():d)};
+    const [dd,cd,ud]=await Promise.all([g('days'),g('cal'),g('cur')]);
+    clearTimeout(timer);
+    docs.forEach(d=>{const s=d&&(d.data?d.data():d);const m=s&&s.s;if(m)for(const k in m){const a=m[k],b=S[k];if(!b||(a.a||0)>=(b.a||0))S[k]=a;}});
+    const sl=sd&&(sd.data?sd.data():sd);if(sl&&Array.isArray(sl.list)&&sl.list.length>=sims.length)sims=sl.list;
+    if(dd&&dd.d)for(const k in dd.d)DAYS[k]=Math.max(DAYS[k]||0,dd.d[k]);
+    const tot=c=>c?(c.g1||0)+(c.g0||0)+(c.k1||0)+(c.k0||0)+(c.b||0):0;if(cd&&cd.c&&tot(cd.c)>tot(CAL))CAL=Object.assign({g1:0,g0:0,k1:0,k0:0,b:0},cd.c);
+    if(ud&&'c' in ud){const r=ud.c;if(!CUR||(r&&r.t>CUR.t)||(!r&&CUR&&false))CUR=r;}
+    ['days','cal','cur'].forEach(k=>dirty.add(k));
+    for(const k in S)dirty.add(k.split('-')[0]);
+    migrate();lsSave();$('#sync').textContent='progressi sincronizzati';flush();refresh();
+  }catch(e){$('#sync').textContent='progressi salvati su questo dispositivo';}
+}
+// ---------- logic
+function record(q,res){ // res: 1 ok, 0 wrong, -1 skipped
+  const s=S[q.id]||{a:0,k:0,s:0,d:0,l:null};
+  s.a++;if(res===1){s.k++;s.s++;s.d=today()+INT[Math.min(s.s-1,3)];}else{s.s=0;s.d=today()+1;}
+  if(res!==1)s.x=1;s.l=res;S[q.id]=s;markDirty(q.y);const dk=dayKey(0);DAYS[dk]=(DAYS[dk]||0)+1;markDirty('days');figs();
+}
+const isDue=q=>{const s=S[q.id];return s&&s.l!==null&&s.s<3&&s.d<=today()&&(s.a>s.k||s.g)};
+const inColl=q=>{const s=S[q.id];return !!(s&&s.x)};
+function migrate(){for(const k in S){const s=S[k];if(s.x===undefined){s.x=s.a>s.k?1:0;dirty.add(k.split('-')[0]);}}}
+function mark(q,unknown){ // after an answer: Ok / Non la sapevo
+  const s=S[q.id];if(!s)return;
+  if(s.l===1)CAL[unknown?'g1':'k1']++;else if(s.l===0)CAL[unknown?'g0':'k0']++;else CAL.b++;markDirty('cal');
+  if(unknown){s.x=1;if(s.l===1){s.g=1;s.s=0;s.d=today()+1;}}
+  else if(s.l===1){s.x=0;s.g=0;}
+  markDirty(q.y);figs();
+}
+function pool(){
+  return Q.filter(q=>{
+    if(opt.sel!=='all'){if(opt.sel.startsWith('b:')){if(blockOf(q.m)!==opt.sel.slice(2))return false}else if(q.m!==opt.sel.slice(2))return false}
+    if(opt.years.size&&!opt.years.has(q.y))return false;
+    if(opt.noimg&&q.img)return false;
+    if(opt.fresh&&S[q.id])return false;
+    if(opt.old&&q.y>2020)return false;
+    if(opt.mine&&!(q.t!==undefined&&q.t!==q.c))return false;
+    if(opt.ex&&!q.e)return false;
+    if(opt.q&&!hay(q).includes(norm(opt.q)))return false;
+    return true;});
+}
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const HAY=new Map();const hay=q=>{let v=HAY.get(q.id);if(!v){v=norm([q.sc,q.s,...q.o,q.e,q.m].join(' '));HAY.set(q.id,v)}return v};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function figs(){
+  const v=Object.values(S).filter(s=>s.a);const a=v.reduce((t,s)=>t+s.a,0),k=v.reduce((t,s)=>t+s.k,0);
+  $('#fDone').textContent=v.length;$('#fPct').textContent=a?Math.round(k/a*100)+'%':'–';$('#fDue').textContent=Q.filter(isDue).length;$('#fColl').textContent=Q.filter(inColl).length;
+}
+// ---------- rendering helpers
+function selectHTML(){
+  const ms=[...new Set(Q.map(q=>q.m))].sort();
+  return `<select id="sel"><option value="all">Tutte le materie</option><optgroup label="Blocchi della Fase 1">${BLOCKS.map(b=>`<option value="b:${esc(b[0])}">${esc(b[0])}</option>`).join('')}<option value="b:Altre materie">Altre materie</option></optgroup><optgroup label="Singola materia">${ms.map(m=>`<option value="m:${esc(m)}">${esc(m)}</option>`).join('')}</optgroup></select>`;
+}
+function qHTML(q,ord,ans,mode){
+  const st=S[q.id];const tags=[];
+  if(q.r)tags.push(`<span class="tag">Riciclata: ${q.r.map(esc).join(', ')}</span>`);
+  if(q.k)tags.push(`<span class="tag ${/incerta|non ufficiale/.test(q.k)?'warn':''}">${esc(q.k)}</span>`);
+  if(q.img)tags.push('<span class="tag warn">Immagine non disponibile</span>');if(q.f)tags.push('<span class="tag">Con immagine</span>');
+  if(q.y===2015)tags.push('<span class="tag">Formato 2015: 4 opzioni</span>');
+  const show=mode==='done';
+  return `<div class="meta"><b>SSM ${q.y} · n. ${q.n}</b><span>${esc(q.m)}</span>${st&&st.a?`<span>già vista ${st.a}× · ${st.k} giuste</span>`:''}${tags.join('')}</div>
+  ${q.sc?`<p class="scen">${esc(q.sc)}</p>`:''}${q.f?`<figure class="fx">${q.f.map(f=>`<a href="${esc(f)}" target="_blank" rel="noopener"><img src="${esc(f)}" alt="Immagine della domanda ${q.y} n. ${q.n}" loading="lazy"></a>`).join('')}<figcaption>Tocca l’immagine per ingrandirla</figcaption></figure>`:''}<p class="stem">${esc(q.s)}</p>
+  <div class="opts">${ord.map((oi,i)=>{let c='';if(show){if(oi===q.c)c='ok';else if(oi===ans)c='no'}else if(oi===ans)c='sel';
+    return `<button class="opt ${c}" data-o="${oi}" ${show?'disabled':''}><b>${LET[i]}</b><span>${esc(q.o[oi])}</span></button>`}).join('')}</div>`;
+}
+function fbHTML(q,ord,ans){
+  const L=LET[ord.indexOf(q.c)];let t='';
+  if(q.t!==undefined){t=q.t<0?'Al concorso l’avevi lasciata in bianco.':(q.t===q.c?'Al concorso l’avevi azzeccata.':`Al concorso avevi risposto: “${esc(q.o[q.t])}”.`)}
+  const ex=q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:'<p class="hint">Spiegazione non ancora disponibile per questa materia.</p>';
+  if(ans===null)return `<div class="fb sk">Non risposta (0 punti). Giusta: ${L}<span>${t}</span></div>${ex}`;
+  return (ans===q.c?`<div class="fb ok">Giusta, +1<span>${t}</span></div>`:`<div class="fb no">Sbagliata, −0,25. Giusta: ${L}<span>${t}</span></div>`)+ex;
+}
+// ---------- training & review (shared runner)
+function startRun(list,kind){view={kind,list:shuf(list),i:0,ans:undefined,ord:null,pts:0,c:0,w:0,b:0};nextQ(true);}
+function nextQ(first){
+  if(!first)view.i++;
+  if(view.i>=view.list.length){renderRunEnd();return;}
+  const q=view.list[view.i];view.ord=shuf(q.o.map((_,i)=>i));view.ans=undefined;renderRun();
+}
+function renderRun(){
+  const v=view,q=v.list[v.i],done=v.ans!==undefined;
+  $('#main').innerHTML=`<div class="act" style="margin:0 0 12px"><span>${({rev:'Ripasso programmato',coll:'Da rivedere',train:'Allenamento'})[v.kind]} · ${v.i+1} di ${v.list.length}</span><span class="score">${fmt(v.pts)} punti</span></div>
+  <div class="bar" style="margin-bottom:14px"><i style="width:${(v.i/v.list.length*100).toFixed(1)}%"></i></div>
+  <article class="card">${qHTML(q,v.ord,v.ans,done?'done':'')}${done?fbHTML(q,v.ord,v.ans):''}
+  ${done?`<div class="two"><button class="btn unk" id="unk">Non la sapevo</button><button class="btn" id="okb">Ok</button></div><p class="inc">${v.ans===q.c?'<b>Ok</b> la toglie dalla raccolta «Da rivedere» (se c’era). <b>Non la sapevo</b> ce la mette, anche se hai indovinato.':'Sbagliata o non data: è già nella raccolta «Da rivedere». Ci resta finché non la azzecchi e premi Ok.'}</p>`:'<div class="act"><button class="btn alt" id="sk">Non rispondo</button><span class="hint">Regola: se escludi un’opzione, rispondi.</span></div>'}</article>
+  <div class="act"><button class="btn alt" id="stop">Termina sessione</button><span class="hint">${v.c} giuste · ${v.w} sbagliate · ${v.b} non date</span></div>`;
+  if(!done){document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>answer(+b.dataset.o));$('#sk').onclick=()=>answer(null);}
+  else{$('#okb').onclick=()=>{mark(q,false);nextQ()};$('#unk').onclick=()=>{mark(q,true);nextQ()};}
+  $('#stop').onclick=renderRunEnd;
+}
+function answer(a){const v=view,q=v.list[v.i];v.ans=a;
+  if(a===null){v.b++;record(q,-1)}else if(a===q.c){v.c++;v.pts+=1;record(q,1)}else{v.w++;v.pts-=.25;record(q,0)}
+  renderRun();}
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('it-IT');
+function renderRunEnd(){
+  const v=view;const n=v.c+v.w+v.b;
+  $('#main').innerHTML=`<article class="card"><h2 style="margin-top:0">Sessione finita</h2><p>${n} domande: <b>${v.c}</b> giuste, <b>${v.w}</b> sbagliate, <b>${v.b}</b> non date. Punteggio <b>${fmt(v.pts)}</b>${n?` (in proporzione su 140: <b>${fmt(v.pts/n*140)}</b>)`:''}.</p>
+  <p class="hint">Le sbagliate, le non date e quelle segnate «Non la sapevo» sono nella raccolta «Da rivedere» e tornano anche nel ripasso programmato da domani.</p><div class="act"><button class="btn" id="bk">Nuova sessione</button></div></article>`;
+  view=null;$('#bk').onclick=()=>show(tab);
+}
+function renderTrain(){
+  const p=pool();const years=[...new Set(Q.map(q=>q.y))].sort();
+  $('#main').innerHTML=`<section class="panel">
+   <div class="row"><label class="l" for="q">Cerca</label><input id="q" type="search" enterkeyhint="search" placeholder="es. Kawasaki, feocromocitoma" value="${esc(opt.q)}" style="flex:1;min-width:12em;font:16px 'Atkinson Hyperlegible',sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px"></div>
+   <div class="row"><label class="l" for="sel">Materia</label>${selectHTML()}</div>
+   <div class="row"><span class="l">Anni</span><div class="chips">${years.map(y=>`<button class="chip" data-y="${y}" aria-pressed="${opt.years.has(y)}">${y}</button>`).join('')}</div></div>
+   <div class="row">
+    <label class="chk"><input type="checkbox" id="o-fresh" ${opt.fresh?'checked':''}> Solo mai viste</label>
+    <label class="chk"><input type="checkbox" id="o-noimg" ${opt.noimg?'checked':''}> Escludi le 6 domande la cui immagine manca</label>
+    <label class="chk"><input type="checkbox" id="o-old" ${opt.old?'checked':''}> Solo prove 2015–2020 (bacino del riciclo)</label>
+    <label class="chk"><input type="checkbox" id="o-ex" ${opt.ex?'checked':''}> Solo con spiegazione</label>
+    ${OWNER?`<label class="chk"><input type="checkbox" id="o-mine" ${opt.mine?'checked':''}> Solo quelle che hai perso al concorso 2025–26</label>`:''}
+   </div></section>
+   <div class="act" style="margin-top:0"><span><b class="score">${p.length}</b> domande disponibili</span>
+   <span class="row"><button class="btn alt" id="brT" ${p.length?'':'disabled'}>Sfoglia con risposte</button><button class="btn alt" id="go20" ${p.length?'':'disabled'}>20 a caso</button><button class="btn" id="goAll" ${p.length?'':'disabled'}>Tutte (${p.length})</button></span></div>
+   <p class="hint">Nessun anno selezionato = tutti gli anni. La ricerca guarda testo, risposte e spiegazioni.${OWNER?' Le prove 2025 e 2026 mostrano anche cosa avevi risposto tu.':''}</p><div id="brw"></div>`;
+  let qt=null;$('#q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{opt.q=e.target.value.trim();renderTrain();const i=$('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length)},350)};
+  $('#brT').onclick=()=>browse(p,false);
+  $('#sel').value=opt.sel;$('#sel').onchange=e=>{opt.sel=e.target.value;renderTrain()};
+  document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const y=+b.dataset.y;opt.years.has(y)?opt.years.delete(y):opt.years.add(y);renderTrain()});
+  [['fresh'],['noimg'],['old'],['mine'],['ex']].forEach(([k])=>{const el=$('#o-'+k);if(el)el.onchange=e=>{opt[k]=e.target.checked;renderTrain()}});
+  $('#go20').onclick=()=>startRun(shuf(p).slice(0,20),'train');$('#goAll').onclick=()=>startRun(p,'train');
+}
+function renderRev(){
+  const due=Q.filter(isDue);const later=Q.filter(q=>{const s=S[q.id];return s&&(s.a>s.k||s.g)&&s.s<3&&s.d>today()}).length;
+  const learned=Q.filter(q=>{const s=S[q.id];return s&&s.a>s.k&&s.s>=3}).length;
+  $('#main').innerHTML=`<section class="panel"><p style="margin:0"><b class="score">${due.length}</b> domande da ripassare oggi · ${later} in programma nei prossimi giorni · ${learned} imparate (3 giuste di fila dopo un errore).</p>
+  <p class="hint">Una domanda sbagliata, saltata o segnata «Non la sapevo» torna il giorno dopo; poi a 3, 7 e 21 giorni finché non la azzecchi 3 volte di fila.</p></section>
+  <div class="act" style="margin-top:0"><span></span><button class="btn" id="go" ${due.length?'':'disabled'}>Inizia il ripasso</button></div>
+  ${due.length?'':'<p class="empty">Niente da ripassare oggi. Le domande che sbagli in allenamento o in simulazione compariranno qui.</p>'}`;
+  $('#go').onclick=()=>startRun(due,'rev');
+}
+// ---------- collection «Da rivedere»
+let copt={sel:'all',n:30};
+function renderColl(){
+  const all=Q.filter(inColl);
+  const list=all.filter(q=>copt.sel==='all'||(copt.sel.startsWith('b:')?blockOf(q.m)===copt.sel.slice(2):q.m===copt.sel.slice(2)));
+  const byB={};all.forEach(q=>{const b=blockOf(q.m);byB[b]=(byB[b]||0)+1});
+  $('#main').innerHTML=`<section class="panel"><p style="margin:0"><b class="score">${all.length}</b> domande nella raccolta: tutte quelle sbagliate, non date o segnate «Non la sapevo».</p>
+   <p class="hint">Una domanda esce dalla raccolta quando la azzecchi e premi <b>Ok</b>, oppure se la togli tu da «Sfoglia».</p>
+   ${all.length?`<div class="row"><label class="l" for="sel">Materia</label>${selectHTML()}</div>
+   <p class="hint">${Object.entries(byB).sort((a,b)=>b[1]-a[1]).map(([b,n])=>`${esc(b)}: <b>${n}</b>`).join(' · ')}</p>`:''}</section>
+   ${all.length?`<div class="act" style="margin-top:0"><span><b class="score">${list.length}</b> selezionate</span>
+   <span class="row"><button class="btn alt" id="br" ${list.length?'':'disabled'}>Sfoglia con risposte</button><button class="btn alt" id="g20" ${list.length?'':'disabled'}>20 a caso</button><button class="btn" id="gAll" ${list.length?'':'disabled'}>Esercitati su tutte (${list.length})</button></span></div>
+   <div id="brw"></div>`:'<p class="empty">La raccolta è vuota. Ogni domanda che sbagli, salti o segni «Non la sapevo» finisce qui.</p>'}`;
+  if(!all.length)return;
+  $('#sel').value=copt.sel;$('#sel').onchange=e=>{copt.sel=e.target.value;copt.n=30;renderColl()};
+  $('#g20').onclick=()=>startRun(shuf(list).slice(0,20),'coll');$('#gAll').onclick=()=>startRun(list,'coll');
+  $('#br').onclick=()=>{copt.n=30;browse(list)};
+}
+function browse(list,coll=true){
+  const sl=list.slice().sort((a,b)=>a.m.localeCompare(b.m)||a.y-b.y||a.n-b.n).slice(0,copt.n);
+  $('#brw').innerHTML=`<div class="revl">${sl.map(q=>{const ord=q.o.map((_,i)=>i);return `<article class="card" data-id="${q.id}">${qHTML(q,ord,null,'done')}${q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:''}${coll?'<div class="act"><span></span><button class="btn alt rm">Togli dalla raccolta</button></div>':''}</article>`}).join('')}</div>
+  ${list.length>copt.n?`<div class="act"><span class="hint">${copt.n} di ${list.length}</span><button class="btn alt" id="more">Mostra altre</button></div>`:''}`;
+  document.querySelectorAll('#brw .rm').forEach(b=>b.onclick=()=>{const card=b.closest('article');const q=byId.get(card.dataset.id);const s=S[q.id];if(s){s.x=0;s.g=0;markDirty(q.y);figs();}card.remove();});
+  if($('#more'))$('#more').onclick=()=>{copt.n+=30;browse(list,coll)};
+  $('#brw').scrollIntoView({behavior:'smooth',block:'start'});
+}
+// ---------- simulation
+function buildSim(){
+  const base=Q.filter(q=>!q.img&&q.o.length===5);const by={};base.forEach(q=>(by[q.m]=by[q.m]||[]).push(q));
+  const tot=base.length;let picks=[];const ms=Object.keys(by);
+  ms.forEach(m=>{const k=Math.round(by[m].length/tot*140);picks.push(...shuf(by[m]).slice(0,k))});
+  const rest=shuf(base.filter(q=>!picks.includes(q)));while(picks.length<140)picks.push(rest.pop());
+  return shuf(picks.slice(0,140));
+}
+function startSim(year){const list=year?Q.filter(q=>q.y===year).sort((a,b)=>a.n-b.n):buildSim();
+  view={kind:'sim',year:year||null,list,ords:list.map(q=>shuf(q.o.map((_,i)=>i))),ans:list.map(()=>null),i:0,end:Date.now()+210*60000};saveCur(true);renderSim();tick();}
+function saveCur(now){const v=view;if(!v||v.kind!=='sim')return;
+  CUR={t:Date.now(),year:v.year,ids:v.list.map(q=>q.id),ords:v.ords,ans:v.ans,i:v.i,rem:Math.max(0,v.end-Date.now())};
+  lsSave();dirty.add('cur');clearTimeout(wt);if(now)flush();else wt=setTimeout(flush,1500);}
+function clearCur(){CUR=null;lsSave();dirty.add('cur');flush();}
+function resumeSim(){const c=CUR;if(!c)return;const list=c.ids.map(id=>byId.get(id)).filter(Boolean);if(list.length!==c.ids.length){clearCur();show('sim');return}
+  view={kind:'sim',year:c.year||null,list,ords:c.ords,ans:c.ans,i:c.i||0,end:Date.now()+c.rem};renderSim();tick();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&view&&view.kind==='sim')saveCur(true)});
+let REAL={};
+let tk=null;function tick(){clearInterval(tk);tk=setInterval(()=>{if(!view||view.kind!=='sim'){clearInterval(tk);return}const r=view.end-Date.now();const el=$('#tm');if(el)el.textContent=hms(r);if(r<=0)finishSim();else if(Math.floor(r/1000)%20===0)saveCur();},1000);}
+const hms=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000);return `${Math.floor(s/3600)}:${String(Math.floor(s/60)%60).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`};
+function renderSim(){
+  const v=view,q=v.list[v.i],a=v.ans[v.i],n=v.ans.filter(x=>x!==null).length,N=v.list.length;
+  $('#main').innerHTML=`<div class="act" style="margin:0 0 12px"><span>${v.year?`Prova ${v.year} · `:''}Domanda ${v.i+1} di ${N} · ${n} risposte date</span><span class="timer" id="tm">${hms(v.end-Date.now())}</span></div>
+  <article class="card">${qHTML(q,v.ords[v.i],a,'')}
+  <div class="act"><button class="btn alt" id="pv" ${v.i?'':'disabled'}>Indietro</button>${a!==null?'<button class="btn alt" id="cl">Togli risposta</button>':''}<button class="btn" id="nx">${v.i<N-1?'Avanti':'Consegna'}</button></div></article>
+  <details style="margin-top:14px"><summary>Vai a una domanda</summary><div class="grid">${v.list.map((_,i)=>`<button data-i="${i}" class="${v.ans[i]!==null?'d':''} ${i===v.i?'cur':''}">${i+1}</button>`).join('')}</div></details>
+  <div class="act"><span class="hint">Nessuna correzione fino alla consegna, come al concorso. Se chiudi l’app la simulazione resta salvata, con il tempo fermo.</span><button class="btn alt" id="fin">Consegna ora</button></div>`;
+  const go=()=>{saveCur();renderSim()};
+  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{v.ans[v.i]=+b.dataset.o;go()});
+  $('#nx').onclick=()=>{if(v.i<N-1){v.i++;go()}else confirmFin()};
+  if(v.i)$('#pv').onclick=()=>{v.i--;go()};
+  if($('#cl'))$('#cl').onclick=()=>{v.ans[v.i]=null;go()};
+  document.querySelectorAll('.grid button').forEach(b=>b.onclick=()=>{v.i=+b.dataset.i;go()});
+  $('#fin').onclick=confirmFin;
+}
+function confirmFin(){const n=view.ans.filter(x=>x!==null).length;
+  $('#main').insertAdjacentHTML('afterbegin',`<section class="panel" id="cf"><p style="margin-top:0"><b>Consegnare la simulazione?</b> Hai risposto a ${n} domande su ${view.list.length}.</p><div class="row"><button class="btn" id="y">Consegna</button><button class="btn alt" id="n">Continua</button></div></section>`);
+  $('#y').onclick=finishSim;$('#n').onclick=()=>$('#cf').remove();window.scrollTo(0,0);}
+function finishSim(){
+  clearInterval(tk);const v=view;if(!v||v.kind!=='sim')return;let c=0,w=0,b=0;const pm={};
+  v.list.forEach((q,i)=>{const a=v.ans[i];const r=a===null?-1:(a===q.c?1:0);record(q,r);
+    const m=blockOf(q.m);pm[m]=pm[m]||[0,0,0];pm[m][0]++;if(r===1){c++;pm[m][1]++}else if(r===0)w++;else b++;});
+  const sc=c-w*.25;sims.push({d:new Date().toISOString().slice(0,10),c,w,b,sc,pm,y:v.year||null,n:v.list.length});markDirty('sims');clearCur();const yr=v.year,real=yr&&REAL[yr];
+  const wrong=v.list.map((q,i)=>({q,i})).filter(x=>v.ans[x.i]!==x.q.c);
+  view=null;
+  $('#main').innerHTML=`<article class="card"><h2 style="margin-top:0">${yr?`Prova ${yr}: `:'Risultato: '}${fmt(sc)} / ${v.list.length}</h2><p>${c} giuste · ${w} sbagliate · ${b} non date</p>${real?`<p class="panel" style="margin:0 0 12px">Al concorso ${yr} avevi preso <b>${fmt(real.sc)}</b> (${real.c} giuste, ${real.w} sbagliate, ${real.b} in bianco). Oggi: <b>${sc>=real.sc?'+':''}${fmt(sc-real.sc)}</b> punti. Attenzione: queste domande le hai già viste, il confronto è ottimistico.</p>`:''}
+  <div class="scroll"><table><thead><tr><th>Blocco</th><th>Domande</th><th>Giuste</th></tr></thead><tbody>${Object.entries(pm).sort((a,b)=>a[1][1]/a[1][0]-b[1][1]/b[1][0]).map(([m,x])=>`<tr><td>${esc(m)}</td><td class="n">${x[0]}</td><td class="n">${Math.round(x[1]/x[0]*100)}%</td></tr>`).join('')}</tbody></table></div>
+  <p class="hint">Errori e non date sono già nella raccolta «Da rivedere». Qui sotto le correzioni.</p></article>
+  <div class="revl">${wrong.map(({q,i})=>`<article class="card">${qHTML(q,v.ords[i],v.ans[i],'done')}${fbHTML(q,v.ords[i],v.ans[i])}</article>`).join('')}</div>`;
+}
+function renderSimHome(){
+  const years=[...new Set(Q.filter(q=>q.y>2015).map(q=>q.y))].sort((a,b)=>b-a);
+  if(CUR){const n=CUR.ans.filter(x=>x!==null).length;
+    $('#main').innerHTML=`<section class="panel"><p style="margin-top:0"><b>Hai una simulazione in sospeso</b>${CUR.year?` (prova ${CUR.year})`:''}: ${n} risposte date su ${CUR.ids.length}, tempo rimasto <b>${hms(CUR.rem)}</b>.</p><div class="row"><button class="btn" id="rs">Riprendi</button><button class="btn alt" id="ab">Annulla la simulazione</button></div></section>`;
+    $('#rs').onclick=resumeSim;$('#ab').onclick=()=>{$('#ab').outerHTML='<span class="hint">Sicuro? Le risposte date andranno perse.</span> <button class="btn alt" id="ab2">Sì, annulla</button>';$('#ab2').onclick=()=>{clearCur();renderSimHome()}};return;}
+  $('#main').innerHTML=`<section class="panel"><p style="margin-top:0"><b>140 domande in 210 minuti</b>, pescate da tutte le prove con la stessa proporzione di materie del concorso. Escluse solo le 6 domande la cui immagine non è recuperabile.</p>
+  <p class="hint" style="margin-bottom:0">Punteggio: +1 giusta, −0,25 sbagliata, 0 non data. La correzione arriva alla consegna.</p></section>
+  <div class="act" style="margin-top:0"><span></span><button class="btn" id="go">Inizia la simulazione</button></div>
+  <h2>Prova di un anno intero</h2><p class="hint">La prova ufficiale completa, nell’ordine originale delle domande (le opzioni sono rimescolate). ${OWNER?'Per 2025 e 2026 alla fine vedi il confronto con il tuo punteggio vero.':''}</p>
+  <div class="chips">${years.map(y=>`<button class="chip" data-yr="${y}">Prova ${y}</button>`).join('')}</div>
+  <h2>Simulazioni fatte</h2>${sims.length?`<div class="scroll"><table><thead><tr><th>Data</th><th>Giuste</th><th>Sbagliate</th><th>Non date</th><th>Punteggio</th></tr></thead><tbody>${sims.slice().reverse().map(s=>`<tr><td>${esc(s.d)}${s.y?` · prova ${s.y}`:''}</td><td class="n">${s.c}</td><td class="n">${s.w}</td><td class="n">${s.b}</td><td class="n"><b>${fmt(s.sc)}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Nessuna simulazione ancora.</p>'}`;
+  $('#go').onclick=()=>startSim();
+  document.querySelectorAll('[data-yr]').forEach(b=>b.onclick=()=>startSim(+b.dataset.yr));
+}
+// ---------- stats
+function renderStat(){
+  const g={};Q.forEach(q=>{const b=blockOf(q.m);g[b]=g[b]||{n:0,seen:0,a:0,k:0};g[b].n++;const s=S[q.id];if(s&&s.a){g[b].seen++;g[b].a+=s.a;g[b].k+=s.k}});
+  const rows=Object.entries(g).sort((x,y)=>(x[1].a?x[1].k/x[1].a:2)-(y[1].a?y[1].k/y[1].a:2));
+  const wk=weekInfo();const cal=calHTML();
+  $('#main').innerHTML=`${OWNER?`<h2 style="margin-top:0">Questa settimana</h2>${wk}`:''}<h2${OWNER?'':' style="margin-top:0"'}>Rispondere o lasciare in bianco?</h2>${cal}<h2>Per blocco della Fase 1</h2><p class="hint">Ordinati dal più debole. La barra è la percentuale di risposte giuste.</p>
+  ${rows.map(([b,x])=>{const p=x.a?Math.round(x.k/x.a*100):null;const cl=p===null?'':p<60?'lo':p<75?'mid':'hi';
+  return `<div class="stat"><span>${esc(b)}<br><small class="hint">${x.seen} viste su ${x.n}</small></span><div class="bar"><i class="${cl}" style="width:${p||0}%"></i></div><span class="v"><b>${p===null?'–':p+'%'}</b></span></div>`}).join('')}
+  ${OWNER?`<h2>Il tuo concorso 2025 e 2026</h2><p class="hint">Le domande che avevi perso sono selezionabili in Allenamento con “Solo quelle che hai perso al concorso”.</p>
+  <div class="scroll"><table><thead><tr><th>Prova</th><th>Perse al concorso</th><th>Ora risolte</th></tr></thead><tbody>${[2025,2026].map(y=>{const l=Q.filter(q=>q.y===y&&q.t!==undefined&&q.t!==q.c);const ok=l.filter(q=>S[q.id]&&S[q.id].l===1).length;return `<tr><td>SSM ${y}</td><td class="n">${l.length}</td><td class="n">${ok}</td></tr>`}).join('')}</tbody></table></div>`:''}`;
+}
+// ---------- weekly goal (from the study plan sheet)
+const PLAN=[['2026-11-30','','',150]];
+const dnum=s=>Math.floor(Date.parse(s+'T00:00:00Z')/86400000);
+function weekStart(d){const dow=(new Date(d*86400000).getUTCDay()+6)%7;return d-dow}
+function weekInfo(){
+  const t=today(),ws=weekStart(t);let pl=PLAN[0];PLAN.forEach(p=>{if(dnum(p[0])<=ws)pl=p});
+  const cnt=s=>{let n=0;for(let d=s;d<s+7;d++)n+=DAYS[new Date(d*86400000).toISOString().slice(0,10)]||0;return n};
+  const now=cnt(ws),goal=pl[3],pct=Math.min(100,Math.round(now/goal*100));
+  const rows=[];for(let k=1;k<=6;k++){const s=ws-7*k;const n=cnt(s);let g=PLAN[0][3];PLAN.forEach(p=>{if(dnum(p[0])<=s)g=p[3]});if(s<dnum(PLAN[0][0]))break;rows.push(`<tr><td>${new Date(s*86400000).toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</td><td class="n">${n}</td><td class="n">${g}</td><td class="n">${n>=g?'✓':''}</td></tr>`)}
+  const sl=sims.slice(-8);
+  return `<div class="panel"><p style="margin:0 0 8px">${esc(pl[1])} · ${esc(pl[2])}</p><p style="margin:0 0 8px"><b class="score">${now}</b> domande su un obiettivo di <b>${goal}</b>${now>=goal?' · obiettivo raggiunto':` · ne mancano ${goal-now}`}</p><div class="bar"><i class="${pct<50?'lo':pct<100?'mid':'hi'}" style="width:${pct}%;background:${pct<50?'var(--bad)':pct<100?'#d79b16':'var(--ok)'}"></i></div></div>
+  ${rows.length?`<div class="scroll"><table><thead><tr><th>Settimana dal</th><th>Fatte</th><th>Obiettivo</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`:''}
+  ${sl.length?`<p class="hint" style="margin-top:12px">Ultime simulazioni: ${sl.map(s=>`<b>${fmt(s.sc)}</b>${s.y?` (prova ${s.y})`:''}`).join(' → ')}</p>`:''}`;
+}
+function calHTML(){
+  const c=CAL,g=c.g1+c.g0,k=c.k1+c.k0;
+  if(g<10)return `<div class="panel"><p style="margin:0">Servono almeno 10 risposte date «a sensazione» per calcolarlo (finora ${g}).</p><p class="hint">Come alimentarlo: quando rispondi senza essere sicuro, dopo la correzione premi <b>Non la sapevo</b>, anche se l’hai indovinata. Quando eri sicuro, premi <b>Ok</b>.</p></div>`;
+  const p=c.g1/g,ev=p-.25*(1-p);const eb=sims.slice(-3);const bl=eb.length?eb.reduce((t,s)=>t+s.b,0)/eb.length:null;
+  const kp=k?c.k0/k:0;
+  return `<div class="panel"><p style="margin:0 0 8px">Quando rispondi senza esserne sicuro indovini il <b>${Math.round(p*100)}%</b> delle volte (su ${g} risposte). In media ogni risposta così vale <b>${ev>=0?'+':''}${fmt(ev)}</b> punti; il punto di pareggio è il 20%.</p>
+  <p style="margin:0 0 8px"><b>${ev>0?'Ti conviene rispondere':'Per ora ti conviene lasciare in bianco le domande che non sai'}</b>${ev>0?': anche a sensazione, il saldo è positivo.':'.'}${ev>0&&bl!==null?` Nelle ultime simulazioni hai lasciato in media ${fmt(bl)} domande in bianco: rispondendo avresti guadagnato circa <b>${fmt(bl*ev)}</b> punti a prova.`:''}</p>
+  ${k?`<p class="hint" style="margin:0">Quando invece eri sicuro (Ok) hai sbagliato il ${Math.round(kp*100)}% delle volte (${c.k0} su ${k}): sono errori di distrazione o nozioni sbagliate, li trovi nella raccolta «Da rivedere».</p>`:''}</div>`;
+}
+// ---------- tabs
+function show(t){
+  if(view&&view.kind==='sim'&&t!=='sim'){tab='sim';return}
+  tab=t;['train','coll','rev','sim','stat'].forEach(x=>$('#t-'+x).setAttribute('aria-selected',x===t));
+  if(view&&view.kind!=='sim'&&(t==='train'||t==='rev'||t==='coll')&&view.kind===t){renderRun();return}
+  if(view&&view.kind!=='sim')view=null;
+  if(view&&view.kind==='sim'){renderSim();return}
+  ({train:renderTrain,coll:renderColl,rev:renderRev,sim:renderSimHome,stat:renderStat})[t]();
+}
+function refresh(){figs();if(!view)show(tab);}
+['train','coll','rev','sim','stat'].forEach(t=>$('#t-'+t).onclick=()=>show(t));
+$('#rl').onclick=async()=>{$('#rl').textContent='Salvo e ricarico…';clearTimeout(wt);try{await flush()}catch(e){}lsSave();location.reload()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+lsLoad();
+fetch('domande.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{Q=d;Q.forEach(q=>byId.set(q.id,q));migrate();lsSave();figs();show('train');dbInit();})
+ .catch(()=>{$('#main').innerHTML='<p class="empty">Non riesco a caricare le domande. Ricarica la pagina.</p>'});
+}
+</script>
+</body>
+</html>
