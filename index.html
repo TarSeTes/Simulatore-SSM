@@ -59,7 +59,7 @@ select{font:18px "Atkinson Hyperlegible",sans-serif;padding:10px 12px;border:1px
 .stem{font-size:calc(19px*var(--fz));font-weight:700;margin:0 0 16px}
 .opts{display:grid;gap:8px}
 .opt{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:10px 14px 10px 10px;font:calc(18px*var(--fz))/1.4 "Atkinson Hyperlegible",sans-serif;cursor:pointer;min-height:52px}
-.opt b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid var(--band);font-family:Archivo,sans-serif}
+.opt b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:2px solid light-dark(#0f5c4d,#7fa79c);font-family:Archivo,sans-serif}
 .opt:hover:not(:disabled){border-color:var(--band)}
 .opt.sel b{background:var(--band);color:#fff}
 .opt.ok{background:var(--okbg);border-color:var(--ok)}.opt.ok b{background:var(--ok);border-color:var(--ok);color:#fff}
@@ -94,7 +94,7 @@ table{border-collapse:collapse;width:100%;font-size:17px}th,td{text-align:left;p
 .two .btn{width:100%;min-height:52px;font-size:19px}
 .btn.unk{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
 
-.fzc{float:right;display:flex;gap:6px;margin-left:10px}.fzc button{min-width:44px;min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 16px 'Atkinson Hyperlegible',sans-serif;cursor:pointer}.fzc button:disabled{opacity:.4}
+.fzc{float:right;display:flex;gap:6px;margin-left:10px}.fzc button{display:grid;place-items:center;min-width:44px;min-height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:700 16px 'Atkinson Hyperlegible',sans-serif;cursor:pointer}.fzc button:disabled{opacity:.4}
 .inc{font-size:16px;color:var(--mut);margin:8px 0 0}
 .lks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:16px;color:var(--mut)}
 .lks span{flex-basis:100%}
@@ -107,7 +107,7 @@ table{border-collapse:collapse;width:100%;font-size:17px}th,td{text-align:left;p
 <body>
 <header class="top">
   <div class="top-in">
-    <div><div class="fzc" role="group" aria-label="Dimensione del testo delle domande"><button id="fzm" aria-label="Domande: testo più piccolo" title="Testo delle domande più piccolo">A−</button><button id="fzp" aria-label="Domande: testo più grande" title="Testo delle domande più grande">A+</button></div><h1>Simulatore SSM</h1><p class="sub">Domande ufficiali 2015–2026 · risposte rimescolate · <span id="sync" class="sync">caricamento…</span></p></div>
+    <div><div class="fzc" role="group" aria-label="Dimensione del testo delle domande"><button id="fzm" aria-label="Domande: testo più piccolo" title="Testo delle domande più piccolo">A−</button><button id="fzp" aria-label="Domande: testo più grande" title="Testo delle domande più grande">A+</button><button id="thm" aria-label="Tema scuro" title="Tema chiaro o scuro"></button></div><h1>Simulatore SSM</h1><p class="sub">Domande ufficiali 2015–2026 · risposte rimescolate · <span id="sync" class="sync">caricamento…</span></p></div>
     <div class="figs">
       <div><span class="fig-n" id="fDone">0</span><small>domande fatte</small></div>
       <div><span class="fig-n" id="fPct">–</span><small>giuste</small></div>
@@ -472,6 +472,9 @@ function refresh(){figs();if(!view)show(tab);}
 $('#rl').onclick=async()=>{$('#rl').textContent='Salvo e ricarico…';clearTimeout(wt);try{await flush()}catch(e){}lsSave();location.reload()};
 const FZ=[0.9,1,1.1,1.2,1.32,1.45];let fzi=1;try{const s=+localStorage.getItem('ssm-fz');if(FZ.includes(s))fzi=FZ.indexOf(s)}catch(e){}
 function setFz(i){fzi=Math.max(0,Math.min(FZ.length-1,i));document.documentElement.style.setProperty('--fz',FZ[fzi]);$('#fzm').disabled=fzi===0;$('#fzp').disabled=fzi===FZ.length-1;try{localStorage.setItem('ssm-fz',FZ[fzi])}catch(e){}}
+let TH='light';try{if(localStorage.getItem('ssm-theme')==='dark')TH='dark'}catch(e){}
+function setTh(t){TH=t;document.documentElement.style.colorScheme=t;const b=$('#thm');b.innerHTML=t==='dark'?'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>':'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';b.setAttribute('aria-label',t==='dark'?'Tema chiaro':'Tema scuro');try{localStorage.setItem('ssm-theme',t)}catch(e){}}
+$('#thm').onclick=()=>setTh(TH==='dark'?'light':'dark');setTh(TH);
 $('#fzm').onclick=()=>setFz(fzi-1);$('#fzp').onclick=()=>setFz(fzi+1);setFz(fzi);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 lsLoad();
