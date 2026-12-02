@@ -93,6 +93,10 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;p
 .two .btn{width:100%;min-height:52px;font-size:17px}
 .btn.unk{background:var(--badbg);color:var(--bad);border:1px solid var(--bad)}
 .inc{font-size:14px;color:var(--mut);margin:8px 0 0}
+.lks{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px;color:var(--mut)}
+.lks span{flex-basis:100%}
+.lk{display:inline-flex;align-items:center;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;color:var(--ok);text-decoration:none;background:var(--card)}
+.lk:hover{border-color:var(--ok)}
 @media(max-width:600px){.stat{grid-template-columns:minmax(0,1fr) auto}.stat .bar{grid-column:1/-1;order:3}.figs{gap:10px;width:100%;flex-wrap:nowrap}.figs div{min-width:0;flex:1}.fig-n{font-size:22px}.figs small{font-size:12px;line-height:1.2;display:block}}
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .4s}}
 </style>
@@ -245,10 +249,17 @@ function qHTML(q,ord,ans,mode){
 function fbHTML(q,ord,ans){
   const L=LET[ord.indexOf(q.c)];let t='';
   if(q.t!==undefined){t=q.t<0?'Al concorso l’avevi lasciata in bianco.':(q.t===q.c?'Al concorso l’avevi azzeccata.':`Al concorso avevi risposto: “${esc(q.o[q.t])}”.`)}
-  const ex=q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:'<p class="hint">Spiegazione non ancora disponibile per questa materia.</p>';
+  const ex=(q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:'<p class="hint">Spiegazione non ancora disponibile per questa materia.</p>')+lnkHTML(q);
   if(ans===null)return `<div class="fb sk">Non risposta (0 punti). Giusta: ${L}<span>${t}</span></div>${ex}`;
   return (ans===q.c?`<div class="fb ok">Giusta, +1<span>${t}</span></div>`:`<div class="fb no">Sbagliata, −0,25. Giusta: ${L}<span>${t}</span></div>`)+ex;
 }
+// ---------- further reading links
+const GL={esc:['Linee guida ESC','https://www.escardio.org/Guidelines/Clinical-Practice-Guidelines'],erc:['Linee guida ERC','https://cprguidelines.eu/'],gina:['GINA (asma)','https://ginasthma.org/reports/'],gold:['GOLD (BPCO)','https://goldcopd.org/'],kdigo:['Linee guida KDIGO','https://kdigo.org/guidelines/'],esmo:['Linee guida ESMO','https://www.esmo.org/guidelines'],easl:['Linee guida EASL','https://easl.eu/publications/clinical-practice-guidelines/'],esge:['Linee guida ESGE','https://www.esge.com/publications/guidelines/']};
+function lnkHTML(q){if(!q.tp)return '';const t=encodeURIComponent(q.tp);
+  const a=(l,u)=>`<a class="lk" href="${u}" target="_blank" rel="noopener noreferrer">${l}</a>`;
+  const L=[a('StatPearls','https://www.ncbi.nlm.nih.gov/books/?term='+t+'+AND+statpearls%5Bbook%5D'),a('PubMed · review 5 anni','https://pubmed.ncbi.nlm.nih.gov/?term='+t+'&filter=pubt.review&filter=datesearch.y_5'),a('UpToDate','https://www.uptodate.com/contents/search?search='+t)];
+  if(q.gl&&GL[q.gl])L.push(a(GL[q.gl][0],GL[q.gl][1]));
+  return `<div class="lks"><span>Approfondisci <i>${esc(q.tp)}</i>:</span>${L.join('')}</div>`}
 // ---------- training & review (shared runner)
 function startRun(list,kind){view={kind,list:shuf(list),i:0,ans:undefined,ord:null,pts:0,c:0,w:0,b:0};nextQ(true);}
 function saveRun(){const v=view;if(!v||v.kind==='sim')return;
@@ -285,7 +296,7 @@ function renderRunEnd(){
   <p class="hint">Le sbagliate, le non date e quelle segnate «Non la sapevo» sono nella raccolta «Da rivedere» e tornano anche nel ripasso programmato da domani.</p><div class="act"><button class="btn" id="bk">Nuova sessione</button></div></article>`;
   view=null;clearRun();$('#bk').onclick=()=>show(tab);
 }
-function runBanner(){if(!RUN||view)return '';const n=RUN.ids.length;const lbl=({rev:'Ripasso programmato',coll:'Da rivedere',train:'Allenamento'})[RUN.kind];return `<section class="panel" style="border-color:var(--acc)"><div class="act" style="margin:0"><span>Sessione in sospeso: <b>${lbl}</b>, domanda ${RUN.i+1} di ${n}</span><span class="row"><button class="btn alt" id="rdel">Chiudi</button><button class="btn" id="rres">Riprendi</button></span></div></section>`}
+function runBanner(){if(!RUN||view)return '';const n=RUN.ids.length;const lbl=({rev:'Ripasso programmato',coll:'Da rivedere',train:'Allenamento'})[RUN.kind];return `<section class="panel" style="border-color:var(--ok)"><div class="act" style="margin:0"><span>Sessione in sospeso: <b>${lbl}</b>, domanda ${RUN.i+1} di ${n}</span><span class="row"><button class="btn alt" id="rdel">Chiudi</button><button class="btn" id="rres">Riprendi</button></span></div></section>`}
 function bindBanner(){if($('#rres'))$('#rres').onclick=()=>resumeRun();if($('#rdel'))$('#rdel').onclick=()=>{clearRun();show(tab)}}
 function renderTrain(){
   const p=pool();const years=[...new Set(Q.map(q=>q.y))].sort();
@@ -339,7 +350,7 @@ function renderColl(){
 }
 function browse(list,coll=true){
   const sl=list.slice().sort((a,b)=>a.m.localeCompare(b.m)||a.y-b.y||a.n-b.n).slice(0,copt.n);
-  $('#brw').innerHTML=`<div class="revl">${sl.map(q=>{const ord=q.o.map((_,i)=>i);return `<article class="card" data-id="${q.id}">${qHTML(q,ord,null,'done')}${q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:''}${coll?'<div class="act"><span></span><button class="btn alt rm">Togli dalla raccolta</button></div>':''}</article>`}).join('')}</div>
+  $('#brw').innerHTML=`<div class="revl">${sl.map(q=>{const ord=q.o.map((_,i)=>i);return `<article class="card" data-id="${q.id}">${qHTML(q,ord,null,'done')}${q.e?`<div class="ex"><b>Spiegazione</b><p>${esc(q.e)}</p></div>`:''}${lnkHTML(q)}${coll?'<div class="act"><span></span><button class="btn alt rm">Togli dalla raccolta</button></div>':''}</article>`}).join('')}</div>
   ${list.length>copt.n?`<div class="act"><span class="hint">${copt.n} di ${list.length}</span><button class="btn alt" id="more">Mostra altre</button></div>`:''}`;
   document.querySelectorAll('#brw .rm').forEach(b=>b.onclick=()=>{const card=b.closest('article');const q=byId.get(card.dataset.id);const s=S[q.id];if(s){s.x=0;s.g=0;markDirty(q.y);figs();}card.remove();});
   if($('#more'))$('#more').onclick=()=>{copt.n+=30;browse(list,coll)};
