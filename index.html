@@ -137,12 +137,12 @@ const BLOCKS=[
 const inBlock=new Map();BLOCKS.forEach(([b,ms])=>ms.forEach(m=>inBlock.set(m,b)));
 const blockOf=m=>inBlock.get(m)||'Altre materie';
 const INT=[1,3,7,21];
-let Q=[],byId=new Map(),S={},sims=[],DAYS={},CAL={g1:0,g0:0,k1:0,k0:0,b:0},CUR=null,db=null,OWNER=false,P='progress/',fails=0,tab='train',view=null;
+let Q=[],byId=new Map(),S={},sims=[],DAYS={},CAL={g1:0,g0:0,k1:0,k0:0,b:0},CUR=null,RUN=null,LTAB='train',db=null,OWNER=false,P='progress/',fails=0,tab='train',view=null;
 let opt={q:'',sel:'all',years:new Set(),fresh:false,noimg:false,old:false,mine:false,ex:false};
 // ---------- storage
 const LS='ssm-sim-v1';
-function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');S=o.S||{};sims=o.sims||[];DAYS=o.DAYS||{};CAL=Object.assign(CAL,o.CAL||{});CUR=o.CUR||null;}catch(e){}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,sims,DAYS,CAL,CUR}))}catch(e){}}
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');S=o.S||{};sims=o.sims||[];DAYS=o.DAYS||{};CAL=Object.assign(CAL,o.CAL||{});CUR=o.CUR||null;RUN=o.RUN||null;LTAB=o.LTAB||'train';}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,sims,DAYS,CAL,CUR,RUN,LTAB}))}catch(e){}}
 const dirty=new Set();let wt=null,writing=false;
 function markDirty(y){dirty.add(String(y));lsSave();clearTimeout(wt);wt=setTimeout(flush,1500);}
 async function flush(){
@@ -153,6 +153,7 @@ async function flush(){
     if(y==='days'){await db.doc(P+'days').set({d:DAYS});continue;}
     if(y==='cal'){await db.doc(P+'cal').set({c:CAL});continue;}
     if(y==='cur'){await db.doc(P+'cur').set({c:CUR});continue;}
+    if(y==='run'){await db.doc(P+'run').set({r:RUN});continue;}
     const part={};for(const k in S)if(k.startsWith(y+'-'))part[k]=S[k];
     await db.doc(P+'y'+y).set({s:part});}
     $('#sync').textContent='progressi salvati';}
@@ -175,14 +176,16 @@ async function dbInit(){
     const docs=await Promise.all(years.map(y=>db.doc(P+'y'+y).get().catch(()=>null)));
     const sd=await db.doc(P+'sims').get().catch(()=>null);
     const g=async k=>{const d=await db.doc(P+''+k).get().catch(()=>null);return d&&(d.data?d.data():d)};
-    const [dd,cd,ud]=await Promise.all([g('days'),g('cal'),g('cur')]);
+    const [dd,cd,ud,rd]=await Promise.all([g('days'),g('cal'),g('cur'),g('run')]);
     clearTimeout(timer);
     docs.forEach(d=>{const s=d&&(d.data?d.data():d);const m=s&&s.s;if(m)for(const k in m){const a=m[k],b=S[k];if(!b||(a.a||0)>=(b.a||0))S[k]=a;}});
     const sl=sd&&(sd.data?sd.data():sd);if(sl&&Array.isArray(sl.list)&&sl.list.length>=sims.length)sims=sl.list;
     if(dd&&dd.d)for(const k in dd.d)DAYS[k]=Math.max(DAYS[k]||0,dd.d[k]);
     const tot=c=>c?(c.g1||0)+(c.g0||0)+(c.k1||0)+(c.k0||0)+(c.b||0):0;if(cd&&cd.c&&tot(cd.c)>tot(CAL))CAL=Object.assign({g1:0,g0:0,k1:0,k0:0,b:0},cd.c);
     if(ud&&'c' in ud){const r=ud.c;if(!CUR||(r&&r.t>CUR.t)||(!r&&CUR&&false))CUR=r;}
-    ['days','cal','cur'].forEach(k=>dirty.add(k));
+    let jump=false;if(rd&&'r' in rd){const r=rd.r;if(r&&(!RUN||r.t>RUN.t)&&!view){RUN=r;jump=true}}
+    ['days','cal','cur','run'].forEach(k=>dirty.add(k));
+    if(jump)setTimeout(()=>{if(!view&&RUN)resumeRun()},0);
     for(const k in S)dirty.add(k.split('-')[0]);
     migrate();lsSave();$('#sync').textContent='progressi sincronizzati';flush();refresh();
   }catch(e){$('#sync').textContent='progressi salvati su questo dispositivo';}
@@ -248,10 +251,18 @@ function fbHTML(q,ord,ans){
 }
 // ---------- training & review (shared runner)
 function startRun(list,kind){view={kind,list:shuf(list),i:0,ans:undefined,ord:null,pts:0,c:0,w:0,b:0};nextQ(true);}
+function saveRun(){const v=view;if(!v||v.kind==='sim')return;
+  RUN={t:Date.now(),kind:v.kind,ids:v.list.map(q=>q.id),i:v.i,ord:v.ord,ans:v.ans===undefined?'u':v.ans,pts:v.pts,c:v.c,w:v.w,b:v.b};
+  lsSave();dirty.add('run');clearTimeout(wt);wt=setTimeout(flush,1500);}
+function clearRun(){if(!RUN)return;RUN=null;lsSave();dirty.add('run');clearTimeout(wt);wt=setTimeout(flush,1500);}
+function resumeRun(){const r=RUN;if(!r)return false;const list=r.ids.map(id=>byId.get(id)).filter(Boolean);
+  if(!list.length||r.i>=list.length){clearRun();return false}
+  view={kind:r.kind,list,i:r.i,ord:r.ord,ans:r.ans==='u'?undefined:r.ans,pts:r.pts,c:r.c,w:r.w,b:r.b};
+  tab=r.kind;['train','coll','rev','sim','stat'].forEach(x=>$('#t-'+x).setAttribute('aria-selected',x===tab));renderRun();return true}
 function nextQ(first){
   if(!first)view.i++;
   if(view.i>=view.list.length){renderRunEnd();return;}
-  const q=view.list[view.i];view.ord=shuf(q.o.map((_,i)=>i));view.ans=undefined;renderRun();
+  const q=view.list[view.i];view.ord=shuf(q.o.map((_,i)=>i));view.ans=undefined;saveRun();renderRun();
 }
 function renderRun(){
   const v=view,q=v.list[v.i],done=v.ans!==undefined;
@@ -266,14 +277,16 @@ function renderRun(){
 }
 function answer(a){const v=view,q=v.list[v.i];v.ans=a;
   if(a===null){v.b++;record(q,-1)}else if(a===q.c){v.c++;v.pts+=1;record(q,1)}else{v.w++;v.pts-=.25;record(q,0)}
-  renderRun();}
+  saveRun();renderRun();}
 const fmt=n=>(Math.round(n*100)/100).toLocaleString('it-IT');
 function renderRunEnd(){
   const v=view;const n=v.c+v.w+v.b;
   $('#main').innerHTML=`<article class="card"><h2 style="margin-top:0">Sessione finita</h2><p>${n} domande: <b>${v.c}</b> giuste, <b>${v.w}</b> sbagliate, <b>${v.b}</b> non date. Punteggio <b>${fmt(v.pts)}</b>${n?` (in proporzione su 140: <b>${fmt(v.pts/n*140)}</b>)`:''}.</p>
   <p class="hint">Le sbagliate, le non date e quelle segnate «Non la sapevo» sono nella raccolta «Da rivedere» e tornano anche nel ripasso programmato da domani.</p><div class="act"><button class="btn" id="bk">Nuova sessione</button></div></article>`;
-  view=null;$('#bk').onclick=()=>show(tab);
+  view=null;clearRun();$('#bk').onclick=()=>show(tab);
 }
+function runBanner(){if(!RUN||view)return '';const n=RUN.ids.length;const lbl=({rev:'Ripasso programmato',coll:'Da rivedere',train:'Allenamento'})[RUN.kind];return `<section class="panel" style="border-color:var(--acc)"><div class="act" style="margin:0"><span>Sessione in sospeso: <b>${lbl}</b>, domanda ${RUN.i+1} di ${n}</span><span class="row"><button class="btn alt" id="rdel">Chiudi</button><button class="btn" id="rres">Riprendi</button></span></div></section>`}
+function bindBanner(){if($('#rres'))$('#rres').onclick=()=>resumeRun();if($('#rdel'))$('#rdel').onclick=()=>{clearRun();show(tab)}}
 function renderTrain(){
   const p=pool();const years=[...new Set(Q.map(q=>q.y))].sort();
   $('#main').innerHTML=`<section class="panel">
@@ -433,18 +446,19 @@ function calHTML(){
 // ---------- tabs
 function show(t){
   if(view&&view.kind==='sim'&&t!=='sim'){tab='sim';return}
-  tab=t;['train','coll','rev','sim','stat'].forEach(x=>$('#t-'+x).setAttribute('aria-selected',x===t));
+  tab=t;if(LTAB!==t){LTAB=t;lsSave()}['train','coll','rev','sim','stat'].forEach(x=>$('#t-'+x).setAttribute('aria-selected',x===t));
   if(view&&view.kind!=='sim'&&(t==='train'||t==='rev'||t==='coll')&&view.kind===t){renderRun();return}
-  if(view&&view.kind!=='sim')view=null;
+  if(view&&view.kind!=='sim'){saveRun();view=null;}
   if(view&&view.kind==='sim'){renderSim();return}
   ({train:renderTrain,coll:renderColl,rev:renderRev,sim:renderSimHome,stat:renderStat})[t]();
+  if(t==='train'||t==='coll'||t==='rev'){$('#main').insertAdjacentHTML('afterbegin',runBanner());bindBanner();}
 }
 function refresh(){figs();if(!view)show(tab);}
 ['train','coll','rev','sim','stat'].forEach(t=>$('#t-'+t).onclick=()=>show(t));
 $('#rl').onclick=async()=>{$('#rl').textContent='Salvo e ricarico…';clearTimeout(wt);try{await flush()}catch(e){}lsSave();location.reload()};
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 lsLoad();
-fetch('domande.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{Q=d;Q.forEach(q=>byId.set(q.id,q));migrate();lsSave();figs();show('train');dbInit();})
+fetch('domande.json',{cache:'no-store'}).then(r=>r.json()).then(d=>{Q=d;Q.forEach(q=>byId.set(q.id,q));migrate();lsSave();figs();if(!(RUN&&resumeRun()))show(CUR?'sim':(LTAB||'train'));dbInit();})
  .catch(()=>{$('#main').innerHTML='<p class="empty">Non riesco a caricare le domande. Ricarica la pagina.</p>'});
 }
 </script>
