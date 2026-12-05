@@ -124,7 +124,7 @@ table{border-collapse:collapse;width:100%;font-size:17px}th,td{text-align:left;p
   </nav>
 </header>
 <main id="main"><p class="empty">Carico le domande…</p></main>
-<footer style="text-align:center;color:var(--mut);font-size:15px;padding:0 16px 28px">Versione del 1 dicembre 2026 · <button id="rl" class="btn alt" style="min-height:36px;padding:6px 14px;font-size:16px;margin-left:6px">Ricarica l’app</button></footer>
+<footer style="text-align:center;color:var(--mut);font-size:15px;padding:0 16px 28px">Versione del 5 dicembre 2026 · <button id="rl" class="btn alt" style="min-height:36px;padding:6px 14px;font-size:16px;margin-left:6px">Ricarica l’app</button></footer>
 
 <script>
 {
@@ -144,12 +144,12 @@ const BLOCKS=[
 const inBlock=new Map();BLOCKS.forEach(([b,ms])=>ms.forEach(m=>inBlock.set(m,b)));
 const blockOf=m=>inBlock.get(m)||'Altre materie';
 const INT=[1,3,7,21];
-let Q=[],byId=new Map(),S={},sims=[],DAYS={},CAL={g1:0,g0:0,k1:0,k0:0,b:0},CUR=null,RUN=null,LTAB='train',db=null,OWNER=false,P='progress/',fails=0,tab='train',view=null;
-let opt={q:'',sel:'all',years:new Set(),fresh:false,noimg:false,old:false,mine:false,ex:false};
+let Q=[],byId=new Map(),S={},sims=[],DAYS={},CAL={g1:0,g0:0,k1:0,k0:0,b:0},CUR=null,RUN=null,GIRO=1,LTAB='train',db=null,OWNER=false,P='progress/',fails=0,tab='train',view=null;
+let opt={q:'',sel:'all',years:new Set(),giro:true,fresh:false,noimg:false,old:false,mine:false,ex:false};
 // ---------- storage
 const LS='ssm-sim-v1';
-function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');S=o.S||{};sims=o.sims||[];DAYS=o.DAYS||{};CAL=Object.assign(CAL,o.CAL||{});CUR=o.CUR||null;RUN=o.RUN||null;LTAB=o.LTAB||'train';}catch(e){}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,sims,DAYS,CAL,CUR,RUN,LTAB}))}catch(e){}}
+function lsLoad(){try{const o=JSON.parse(localStorage.getItem(LS)||'{}');S=o.S||{};sims=o.sims||[];DAYS=o.DAYS||{};CAL=Object.assign(CAL,o.CAL||{});CUR=o.CUR||null;RUN=o.RUN||null;LTAB=o.LTAB||'train';GIRO=o.GIRO||1;if(o.og===false)opt.giro=false;}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({S,sims,DAYS,CAL,CUR,RUN,LTAB,GIRO,og:opt.giro}))}catch(e){}}
 const dirty=new Set();let wt=null,writing=false;
 function markDirty(y){dirty.add(String(y));lsSave();clearTimeout(wt);wt=setTimeout(flush,1500);}
 async function flush(){
@@ -161,6 +161,7 @@ async function flush(){
     if(y==='cal'){await db.doc(P+'cal').set({c:CAL});continue;}
     if(y==='cur'){await db.doc(P+'cur').set({c:CUR});continue;}
     if(y==='run'){await db.doc(P+'run').set({r:RUN});continue;}
+    if(y==='giro'){await db.doc(P+'giro').set({n:GIRO});continue;}
     const part={};for(const k in S)if(k.startsWith(y+'-'))part[k]=S[k];
     await db.doc(P+'y'+y).set({s:part});}
     $('#sync').textContent='progressi salvati';}
@@ -183,7 +184,7 @@ async function dbInit(){
     const docs=await Promise.all(years.map(y=>db.doc(P+'y'+y).get().catch(()=>null)));
     const sd=await db.doc(P+'sims').get().catch(()=>null);
     const g=async k=>{const d=await db.doc(P+''+k).get().catch(()=>null);return d&&(d.data?d.data():d)};
-    const [dd,cd,ud,rd]=await Promise.all([g('days'),g('cal'),g('cur'),g('run')]);
+    const [dd,cd,ud,rd,gd]=await Promise.all([g('days'),g('cal'),g('cur'),g('run'),g('giro')]);if(gd&&gd.n>GIRO)GIRO=gd.n;
     clearTimeout(timer);
     docs.forEach(d=>{const s=d&&(d.data?d.data():d);const m=s&&s.s;if(m)for(const k in m){const a=m[k],b=S[k];if(!b||(a.a||0)>=(b.a||0))S[k]=a;}});
     const sl=sd&&(sd.data?sd.data():sd);if(sl&&Array.isArray(sl.list)&&sl.list.length>=sims.length)sims=sl.list;
@@ -191,7 +192,7 @@ async function dbInit(){
     const tot=c=>c?(c.g1||0)+(c.g0||0)+(c.k1||0)+(c.k0||0)+(c.b||0):0;if(cd&&cd.c&&tot(cd.c)>tot(CAL))CAL=Object.assign({g1:0,g0:0,k1:0,k0:0,b:0},cd.c);
     if(ud&&'c' in ud){const r=ud.c;if(!CUR||(r&&r.t>CUR.t)||(!r&&CUR&&false))CUR=r;}
     let jump=false;if(rd&&'r' in rd){const r=rd.r;if(r&&(!RUN||r.t>RUN.t)&&!view){RUN=r;jump=true}}
-    ['days','cal','cur','run'].forEach(k=>dirty.add(k));
+    ['days','cal','cur','run','giro'].forEach(k=>dirty.add(k));
     if(jump)setTimeout(()=>{if(!view&&RUN)resumeRun()},0);
     for(const k in S)dirty.add(k.split('-')[0]);
     migrate();lsSave();$('#sync').textContent='progressi sincronizzati';flush();refresh();
@@ -201,7 +202,7 @@ async function dbInit(){
 function record(q,res){ // res: 1 ok, 0 wrong, -1 skipped
   const s=S[q.id]||{a:0,k:0,s:0,d:0,l:null};
   s.a++;if(res===1){s.k++;s.s++;s.d=today()+INT[Math.min(s.s-1,3)];}else{s.s=0;s.d=today()+1;}
-  if(res!==1)s.x=1;s.l=res;S[q.id]=s;markDirty(q.y);const dk=dayKey(0);DAYS[dk]=(DAYS[dk]||0)+1;markDirty('days');figs();
+  if(res!==1)s.x=1;s.l=res;s.gr=GIRO;S[q.id]=s;markDirty(q.y);const dk=dayKey(0);DAYS[dk]=(DAYS[dk]||0)+1;markDirty('days');figs();
 }
 const isDue=q=>{const s=S[q.id];return s&&s.l!==null&&s.s<3&&s.d<=today()&&(s.a>s.k||s.g)};
 const inColl=q=>{const s=S[q.id];return !!(s&&s.x)};
@@ -218,6 +219,7 @@ function pool(){
     if(opt.sel!=='all'){if(opt.sel.startsWith('b:')){if(blockOf(q.m)!==opt.sel.slice(2))return false}else if(q.m!==opt.sel.slice(2))return false}
     if(opt.years.size&&!opt.years.has(q.y))return false;
     if(opt.noimg&&q.img)return false;
+    if(opt.giro&&S[q.id]&&S[q.id].gr===GIRO)return false;
     if(opt.fresh&&S[q.id])return false;
     if(opt.old&&q.y>2020)return false;
     if(opt.mine&&!(q.t!==undefined&&q.t!==q.c))return false;
@@ -303,13 +305,16 @@ function runBanner(){if(!RUN||view)return '';const n=RUN.ids.length;const lbl=({
 function bindBanner(){if($('#rres'))$('#rres').onclick=()=>resumeRun();if($('#rdel'))$('#rdel').onclick=()=>{clearRun();show(tab)}}
 function renderTrain(){
   const p=pool();const years=[...new Set(Q.map(q=>q.y))].sort();
-  $('#main').innerHTML=`<section class="panel">
+  const og=opt.giro;opt.giro=false;const sel=pool();opt.giro=og;const gd=sel.filter(q=>S[q.id]&&S[q.id].gr===GIRO).length;
+  const giroHTML=`<section class="panel"${opt.giro?' style="border-color:var(--ok)"':''}><div class="act" style="margin:0;flex-wrap:wrap;gap:10px"><label class="chk" style="margin:0"><input type="checkbox" id="o-giro" ${opt.giro?'checked':''}> <span><b>Giro completo</b>: salta le domande già fatte in questo giro</span></label>${opt.giro?`<button class="btn alt" id="newg">Ricomincia da capo</button>`:''}</div>
+   ${opt.giro?`<p style="margin:10px 0 4px">Giro ${GIRO}: fatte <b>${gd}</b> su ${sel.length}${sel.length!==Q.length?' (con i filtri scelti)':''}, ne restano <b>${sel.length-gd}</b>.</p><div class="bar"><i style="width:${sel.length?(gd/sel.length*100).toFixed(1):0}%"></i></div>${sel.length&&!p.length?'<p style="margin:10px 0 0"><b>Giro completato.</b> Premi «Ricomincia da capo» per un nuovo giro: le domande ripartono tutte.</p>':''}`:''}</section>`;
+  $('#main').innerHTML=giroHTML+`<section class="panel">
    <div class="row"><label class="l" for="q">Cerca</label><input id="q" type="search" enterkeyhint="search" placeholder="es. Kawasaki, feocromocitoma" value="${esc(opt.q)}" style="flex:1;min-width:12em;font:18px 'Atkinson Hyperlegible',sans-serif;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:44px"></div>
    <div class="row"><label class="l" for="sel">Materia</label>${selectHTML()}</div>
    <div class="row"><span class="l">Anni</span><div class="chips">${years.map(y=>`<button class="chip" data-y="${y}" aria-pressed="${opt.years.has(y)}">${y}</button>`).join('')}</div></div>
    <div class="row">
     <label class="chk"><input type="checkbox" id="o-fresh" ${opt.fresh?'checked':''}> Solo mai viste</label>
-    <label class="chk"><input type="checkbox" id="o-noimg" ${opt.noimg?'checked':''}> Escludi le 6 domande la cui immagine manca</label>
+    ${Q.some(q=>q.img)?`<label class="chk"><input type="checkbox" id="o-noimg" ${opt.noimg?'checked':''}> Escludi le domande la cui immagine manca (${Q.filter(q=>q.img).length})</label>`:''}
     <label class="chk"><input type="checkbox" id="o-old" ${opt.old?'checked':''}> Solo prove 2015–2020 (bacino del riciclo)</label>
     <label class="chk"><input type="checkbox" id="o-ex" ${opt.ex?'checked':''}> Solo con spiegazione</label>
     ${OWNER?`<label class="chk"><input type="checkbox" id="o-mine" ${opt.mine?'checked':''}> Solo quelle che hai perso al concorso 2025–26</label>`:''}
@@ -321,6 +326,8 @@ function renderTrain(){
   $('#brT').onclick=()=>browse(p,false);
   $('#sel').value=opt.sel;$('#sel').onchange=e=>{opt.sel=e.target.value;renderTrain()};
   document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{const y=+b.dataset.y;opt.years.has(y)?opt.years.delete(y):opt.years.add(y);renderTrain()});
+  $('#o-giro').onchange=e=>{opt.giro=e.target.checked;lsSave();renderTrain()};
+  if($('#newg'))$('#newg').onclick=e=>{const b=e.currentTarget;if(!b.dataset.k){b.dataset.k=1;b.textContent='Sicuro? Tocca di nuovo';return}GIRO++;lsSave();dirty.add('giro');clearTimeout(wt);wt=setTimeout(flush,500);renderTrain()};
   [['fresh'],['noimg'],['old'],['mine'],['ex']].forEach(([k])=>{const el=$('#o-'+k);if(el)el.onchange=e=>{opt[k]=e.target.checked;renderTrain()}});
   $('#go20').onclick=()=>startRun(shuf(p).slice(0,20),'train');$('#goAll').onclick=()=>startRun(p,'train');
 }
